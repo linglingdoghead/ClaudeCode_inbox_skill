@@ -25,14 +25,13 @@ You need:
 
 ---
 
-## Quick start (3 steps)
+## Quick start (recommended: install once in the Claude app)
 
-**1. Install the plugin.** In any Claude Code session:
+**1. Install the plugin in the Claude app.** Go to **Customize > Plugins**, choose **Add > Add marketplace**, enter
+`linglingdoghead/ClaudeCode_inbox_skill`, then install the **cc-inbox** plugin.
 
-```
-/plugin marketplace add linglingdoghead/ClaudeCode_inbox_skill
-/plugin install cc-inbox@cc-inbox
-```
+That one install covers both sides: your chats get the reviewer skill, and Claude Code gets the worker skill through
+your account. In a Claude Code session that was already open, run `/reload-plugins`.
 
 **2. Start the inbox.** Open Claude Code **in your project folder** and type:
 
@@ -43,50 +42,63 @@ You need:
 If that name is taken by something else on your machine, use the full name `/cc-inbox:cc-inbox`. You can add a name
 for the project: `/cc-inbox my-project`.
 
-**3. Connect the chat.** CC prints a line like this:
+**3. Point a chat at it.** In a Claude chat that can access the folder, say:
+
+```
+Use the CC inbox in /path/to/project. I want to add a dark mode toggle to the settings page.
+```
+
+That chat is now the reviewer chat. That's it.
+
+Notes:
+- Claude Code picks up plugins from the Claude app only when it is signed in with your Claude account (not an API
+  key) and is a recent version. If `/cc-inbox` doesn't appear, install it in Claude Code directly (below).
+- Plugins in the Claude app are on paid plans; on Team and Enterprise an owner may control them. No **Plugins** page?
+  Use the Claude Code route below.
+- Updates: in **Customize > Plugins**, use **Check for updates** on the marketplace, or turn on **Sync automatically**.
+
+---
+
+## Other ways to install
+
+### Claude Code only, and connect the chat with one pasted line
+
+In any Claude Code session:
+
+```
+/plugin marketplace add linglingdoghead/ClaudeCode_inbox_skill
+/plugin install cc-inbox@cc-inbox
+```
+
+or from a terminal: `claude plugin marketplace add linglingdoghead/ClaudeCode_inbox_skill` and then
+`claude plugin install cc-inbox@cc-inbox`.
+
+Then run `/cc-inbox` in your project. Without the plugin in the Claude app, your chat doesn't know the protocol yet,
+so CC prints a line like this:
 
 ```
 Read the file /path/to/project/inbox/REVIEWER.md and follow it: you are the reviewer chat for the CC inbox in
 /path/to/project. Then read the inbox files and tell me where things stand.
 ```
 
-Paste it into your Claude chat. That chat is now the reviewer chat. Tell it what you want built.
+Paste it into your Claude chat. Lost the line? Ask CC "show me the reviewer chat line".
 
-That's it. Lost the line? Ask CC "show me the reviewer chat line".
-
----
-
-## Optional: make every chat a reviewer (skill upload)
-
-With the paste line, each new chat needs the line once. To skip that, upload the chat side as a Claude skill. CC
-already built the file for you: `inbox/cc-inbox-reviewer.zip` in your project.
+**To skip the paste line in future chats,** upload the reviewer as a skill. CC already built the file:
+`inbox/cc-inbox-reviewer.zip` in your project.
 
 1. Turn on code execution: **Settings > Capabilities > Code execution and file creation** (called "Create and edit
-   files" in newer versions). On Team and Enterprise plans an owner may need to allow skills.
-2. Go to **Customize > Skills**, click **+**, then **Create skill > Upload a skill**, and choose
-   `inbox/cc-inbox-reviewer.zip`.
+   files" in newer versions).
+2. Go to **Customize > Skills**, click **+**, then **Create skill > Upload a skill**, and choose the zip.
 
-Now any chat with access to your project folder knows the protocol. You can just say "use the CC inbox in
-`<project folder>`".
+### Manual copy (no plugin system)
 
----
-
-## Other ways to install the Claude Code side
-
-**From the terminal** instead of inside a session:
-
-```bash
-claude plugin marketplace add linglingdoghead/ClaudeCode_inbox_skill
-claude plugin install cc-inbox@cc-inbox
-```
-
-**Manual copy** (no plugin system). Copy the skill folder into your personal skills; then the command is
-`/cc-inbox`.
+Copy both skill folders into your personal skills; then the command is `/cc-inbox`. The reviewer folder has to sit
+beside `cc-inbox` so setup can build `REVIEWER.md` and the zip.
 
 ```bash
 git clone https://github.com/linglingdoghead/ClaudeCode_inbox_skill.git
 mkdir -p ~/.claude/skills
-cp -r ClaudeCode_inbox_skill/plugins/cc-inbox/skills/cc-inbox ~/.claude/skills/
+cp -r ClaudeCode_inbox_skill/plugins/cc-inbox/skills/* ~/.claude/skills/
 ```
 
 On Windows (PowerShell):
@@ -94,11 +106,14 @@ On Windows (PowerShell):
 ```powershell
 git clone https://github.com/linglingdoghead/ClaudeCode_inbox_skill.git
 New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
-Copy-Item -Recurse ClaudeCode_inbox_skill\plugins\cc-inbox\skills\cc-inbox "$HOME\.claude\skills\"
+Copy-Item -Recurse ClaudeCode_inbox_skill\plugins\cc-inbox\skills\* "$HOME\.claude\skills\"
 ```
 
-**Updating:** `/plugin marketplace update cc-inbox` (plugin install), or `git pull` and copy again (manual). The
-next `/cc-inbox` in a project refreshes that project's waiter, `REVIEWER.md` and zip.
+### Updating
+
+Claude app: **Check for updates** in Customize > Plugins. Claude Code plugin: `/plugin marketplace update cc-inbox`.
+Manual: `git pull` and copy again. The next `/cc-inbox` in a project refreshes that project's waiter,
+`REVIEWER.md` and zip.
 
 ---
 
@@ -233,7 +248,8 @@ Waiter exit codes: `0` new round | `2` a waiter is already running | `3` another
 
 | Problem | Check |
 |---|---|
-| `/cc-inbox` isn't recognized | Use `/cc-inbox:cc-inbox`. Run `/plugin` to check the plugin is installed and enabled. |
+| `/cc-inbox` isn't recognized | Use `/cc-inbox:cc-inbox`. Installed in the Claude app? Run `/reload-plugins`, and check Claude Code is signed in with the same account. Run `/plugin` to see what's installed. |
+| The chat doesn't know what "CC inbox" means | The plugin isn't installed in the Claude app (or the chat started before you installed it). Use the paste line, or install the plugin and start a new chat. |
 | The chat says it can't open the file | The chat has no access to your project folder. Give it access (for example in the Claude desktop app), then paste the line again. |
 | The chat wrote a round but CC didn't start | `inbox/waiter.log`: a `WARNING ignored Round N` line means the Round wasn't higher than the report's. No new lines at all means the waiter isn't running: tell CC "start the waiter". |
 | CC says `REFUSED` | Another CC session owns the folder. Close it, or tell this one "take over". |
@@ -259,9 +275,10 @@ Waiter exit codes: `0` new round | `2` a waiter is already running | `3` another
 .claude-plugin/marketplace.json          the plugin marketplace (one plugin: cc-inbox)
 plugins/cc-inbox/.claude-plugin/plugin.json
 plugins/cc-inbox/skills/cc-inbox/
-    SKILL.md                             the Claude Code skill
+    SKILL.md                             the Claude Code side
     inbox_waiter.py                      setup + the background waiter
-    REVIEWER_SKILL.md                    the chat side; copied into each project as REVIEWER.md and the zip
+plugins/cc-inbox/skills/cc-inbox-reviewer/
+    SKILL.md                             the chat side; also copied into each project as REVIEWER.md and the zip
 ```
 
 ## License

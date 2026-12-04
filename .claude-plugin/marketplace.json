@@ -10,8 +10,8 @@
     {
       "name": "cc-inbox",
       "source": "./plugins/cc-inbox",
-      "description": "Let a Claude chat steer a Claude Code session through a file inbox: the chat writes rounds, Claude Code does them and reports back.",
-      "version": "1.3.0",
+      "description": "Both sides of cc-inbox: a Claude Code skill that works through a file inbox, and a chat skill that steers it. Install once in the Claude app and both sides are covered.",
+      "version": "1.4.0",
       "license": "MIT"
     }
   ]

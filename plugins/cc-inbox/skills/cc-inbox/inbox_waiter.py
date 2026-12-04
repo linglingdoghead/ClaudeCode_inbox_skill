@@ -32,7 +32,7 @@ import sys
 import time
 import zipfile
 
-VERSION = "1.3"
+VERSION = "1.4"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SETTLE_S = 3  # after spotting a new round, wait so the chat finishes writing the file
 LOCK_OFFSET = 1 << 30  # lock a byte far past the PID text so any tool can still read waiter.lock
@@ -48,8 +48,17 @@ def paths(inbox):
         ("reviewer", "REVIEWER.md"), ("zip", "cc-inbox-reviewer.zip"))}
 
 
-REVIEWER_SRC = "REVIEWER_SKILL.md"  # the chat-side skill, shipped next to this script in the skill folder
 REVIEWER_SKILL_NAME = "cc-inbox-reviewer"
+
+
+def reviewer_source(skill_dir):
+    """The chat-side skill's SKILL.md: the sibling skill folder skills/cc-inbox-reviewer/ in the same plugin (or
+    personal skills folder); else a REVIEWER_SKILL.md next to this script. None if neither exists."""
+    for cand in (os.path.join(os.path.dirname(skill_dir), REVIEWER_SKILL_NAME, "SKILL.md"),
+                 os.path.join(skill_dir, "REVIEWER_SKILL.md")):
+        if os.path.isfile(cand):
+            return cand
+    return None
 
 
 def chat_line(p):
@@ -356,24 +365,28 @@ def cmd_init(args):
             backup(p["script"], made)
             shutil.copyfile(src, p["script"])
             made.append("wait_for_round.py (%s)" % ("updated" if old is not None else "copied"))
-    reviewer_ok = install_reviewer(p, os.path.join(os.path.dirname(src), REVIEWER_SRC), made)
+    reviewer_ok = install_reviewer(p, reviewer_source(os.path.dirname(src)), made)
     if made:
         log(p, "init: created/updated %s" % ", ".join(made))
     has_profile = os.path.exists(p["profile"])
     print("Inbox ready: %s\n  created/updated: %s\n  to_cc.md Round %s, cc_report.md Round %s\n  PROFILE.md: %s"
           % (inbox, ", ".join(made) or "nothing (all present)", round_of(p["to_cc"]), round_of(p["report"]),
              "present" if has_profile else "MISSING -> write it from the standard settings; ask no questions"))
+    print("  Reviewer chat (in a Claude chat that can read and write this folder):\n"
+          "    with the cc-inbox plugin installed in the Claude app: say \"Use the CC inbox in %s\"" % project)
     if reviewer_ok:
-        print("  Reviewer chat: paste this line into a Claude chat that can read and write this folder:\n"
-              "    %s\n  Optional skill upload (so every chat knows the rules): %s" % (chat_line(p), p["zip"]))
+        print("    without it, paste this line: %s\n    or upload this skill zip in Claude: %s"
+              % (chat_line(p), p["zip"]))
     else:
-        print("  Reviewer chat: %s not found next to this script; REVIEWER.md and the zip were not made."
-              % REVIEWER_SRC)
+        print("    (the %s skill was not found beside this one, so REVIEWER.md and the zip were not made)"
+              % REVIEWER_SKILL_NAME)
     return 0
 
 
 def install_reviewer(p, src, made):
     """Copy the chat-side skill to inbox/REVIEWER.md and pack it as an uploadable skill zip. False if src is missing."""
+    if not src:
+        return os.path.exists(p["reviewer"])
     try:
         with open(src, "rb") as f:
             body = f.read()
@@ -583,8 +596,10 @@ def main(argv=None):
         if not os.path.exists(p["reviewer"]):
             print("No REVIEWER.md here. Run 'init' from the skill folder first.")
             return 1
-        print(chat_line(p))
-        print("Optional skill upload: %s" % p["zip"])
+        print("With the cc-inbox plugin in the Claude app, tell the chat: Use the CC inbox in %s"
+              % os.path.dirname(HERE))
+        print("Without it, paste this line: %s" % chat_line(p))
+        print("Or upload this skill zip in Claude: %s" % p["zip"])
         return 0
     if os.path.basename(HERE).lower() != "inbox" and not os.path.exists(p["to_cc"]):
         print("Run this as <project>/inbox/wait_for_round.py (run 'init' from the skill folder first).")

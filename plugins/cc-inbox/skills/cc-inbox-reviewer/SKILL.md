@@ -1,11 +1,11 @@
 ---
 name: "cc-inbox-reviewer"
-description: "Use when a Claude chat must steer a Claude Code (CC) session on the user's computer through a file inbox (to_cc.md / cc_report.md) instead of copy-paste."
+description: "Chat side of cc-inbox, for a Claude chat (not Claude Code). Use when a Claude chat must steer a Claude Code (CC) session on the user's computer through a file inbox (to_cc.md / cc_report.md) instead of copy-paste, e.g. the user says \"use the CC inbox in <folder>\". Inside a Claude Code session, ignore this skill; the cc-inbox skill is that side."
 ---
 
 # CC inbox: reviewer-chat side
 
-A Claude Code session (CC) works in a project folder on the user's computer. A reviewer chat plans, checks and steers it through an inbox folder in that project, so the user never copy-pastes between them. The CC side is the companion Claude Code skill `cc-inbox`: the user starts a CC in the project folder with `/cc-inbox [owner name]` (or `/cc-inbox:cc-inbox [owner name]` when installed as a plugin; any name, defaulting to the folder name). These instructions reach the chat either as the installed `cc-inbox-reviewer` skill or as `inbox/REVIEWER.md`, which the user asks the chat to read; both are the same text. CC's waiter starts with the skill and tells CC when a new round arrives. The chat learns a round is finished through its own scheduled checks of `cc_report.md`. A claude.ai chat cannot message a CC session directly, so the file inbox is the channel.
+A Claude Code session (CC) works in a project folder on the user's computer. A reviewer chat plans, checks and steers it through an inbox folder in that project, so the user never copy-pastes between them. The CC side is the companion Claude Code skill `cc-inbox`: the user starts a CC in the project folder with `/cc-inbox [owner name]` (or `/cc-inbox:cc-inbox [owner name]` when installed as a plugin; any name, defaulting to the folder name). These instructions reach the chat as the `cc-inbox-reviewer` skill (from the cc-inbox plugin, or an uploaded skill) or as `inbox/REVIEWER.md`, which the user asks the chat to read; all are the same text. The same plugin also carries the `cc-inbox` skill; that one is for Claude Code only, so a chat never runs it. CC's waiter starts with the skill and tells CC when a new round arrives. The chat learns a round is finished through its own scheduled checks of `cc_report.md`. A claude.ai chat cannot message a CC session directly, so the file inbox is the channel.
 
 ## Files (one writer each, each replaced whole every round)
 | File | Writer | Content |
