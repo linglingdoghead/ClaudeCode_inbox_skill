@@ -39,17 +39,17 @@ Copy the `skills/cc-inbox/` folder to one of:
 - `<your project>/.claude/skills/cc-inbox/` to use it in one project.
 
 ```bash
-git clone https://github.com/<owner>/cc-inbox.git
+git clone https://github.com/linglingdoghead/ClaudeCode_inbox_skill.git
 mkdir -p ~/.claude/skills
-cp -r cc-inbox/skills/cc-inbox ~/.claude/skills/
+cp -r ClaudeCode_inbox_skill/skills/cc-inbox ~/.claude/skills/
 ```
 
 On Windows (PowerShell):
 
 ```powershell
-git clone https://github.com/<owner>/cc-inbox.git
+git clone https://github.com/linglingdoghead/ClaudeCode_inbox_skill.git
 New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
-Copy-Item -Recurse cc-inbox\skills\cc-inbox "$HOME\.claude\skills\"
+Copy-Item -Recurse ClaudeCode_inbox_skill\skills\cc-inbox "$HOME\.claude\skills\"
 ```
 
 ### Chat skill
@@ -232,3 +232,5 @@ Waiter exit codes: `0` new round | `2` a waiter is already running | `3` another
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+This is a community project and is not affiliated with or endorsed by Anthropic.
