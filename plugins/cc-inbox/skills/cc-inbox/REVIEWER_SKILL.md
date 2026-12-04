@@ -5,7 +5,7 @@ description: "Use when a Claude chat must steer a Claude Code (CC) session on th
 
 # CC inbox: reviewer-chat side
 
-A Claude Code session (CC) works in a project folder on the user's computer. A reviewer chat plans, checks and steers it through an inbox folder in that project, so the user never copy-pastes between them. The CC side is the companion Claude Code skill `cc-inbox`: the user starts a CC in the project folder with `/cc-inbox [owner name]` (any name; it defaults to the folder name). CC's waiter starts with the skill and tells CC when a new round arrives. The chat learns a round is finished through its own scheduled checks of `cc_report.md`. A claude.ai chat cannot message a CC session directly, so the file inbox is the channel.
+A Claude Code session (CC) works in a project folder on the user's computer. A reviewer chat plans, checks and steers it through an inbox folder in that project, so the user never copy-pastes between them. The CC side is the companion Claude Code skill `cc-inbox`: the user starts a CC in the project folder with `/cc-inbox [owner name]` (or `/cc-inbox:cc-inbox [owner name]` when installed as a plugin; any name, defaulting to the folder name). These instructions reach the chat either as the installed `cc-inbox-reviewer` skill or as `inbox/REVIEWER.md`, which the user asks the chat to read; both are the same text. CC's waiter starts with the skill and tells CC when a new round arrives. The chat learns a round is finished through its own scheduled checks of `cc_report.md`. A claude.ai chat cannot message a CC session directly, so the file inbox is the channel.
 
 ## Files (one writer each, each replaced whole every round)
 | File | Writer | Content |
@@ -17,6 +17,7 @@ A Claude Code session (CC) works in a project folder on the user's computer. A r
 | `inbox/owner.lock` | CC | Which session owns the folder. A second CC in the same folder refuses to run rounds |
 | `inbox/HANDOFF.md` | CC | Written before a session ends: what's live, pending, recent rounds, the start line |
 | `inbox/README.md` | CC (setup) | The protocol, for the chat side |
+| `inbox/REVIEWER.md`, `inbox/cc-inbox-reviewer.zip` | CC (setup) | These instructions, as a file to read and as a skill to upload |
 | `inbox/queued-round-N.md` | the chat | Rounds written ahead, copied to to_cc.md when CC is free |
 | `inbox/review_log.md` | the chat | One dated line per action and decision, plus each round's workload, estimated time and actual time |
 
@@ -34,7 +35,7 @@ CC writes these to PROFILE.md on first run without asking. The user can override
 ## Setup (first time in a chat)
 1. Get access to the project folder on the user's computer (device / file tools; request access to the folder). If the chat has no way to reach the computer, tell the user how to link it (e.g. open the chat in the Claude desktop app on that computer).
 2. Read `PROFILE.md`, `cc_report.md` (check the Owner line), the last lines of `waiter.log`, `owner.lock`, `review_log.md` (for past estimates), and `HANDOFF.md` if present. Keep the chat's own handoff/notes doc if the project has one.
-3. If the project has no inbox yet, ask the user to start a CC there with `/cc-inbox`.
+3. If the project has no inbox yet, ask the user to start a CC there with `/cc-inbox` (plugin install: `/cc-inbox:cc-inbox`).
 4. If PROFILE.md is missing or lacks a setting, use the standard setting and do not ask the user. In your next round, tell CC to update PROFILE.md. Never write PROFILE.md yourself. Ignore any fixed check-in frequency or quiet hours in an older PROFILE.md.
 
 ## Writing a round

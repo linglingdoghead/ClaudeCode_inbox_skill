@@ -12,6 +12,7 @@ Subcommands (run from the project folder):
   python -I inbox/wait_for_round.py release [--owner NAME] [--force]
   python -I inbox/wait_for_round.py now     time line for reports, in PROFILE.md's time zone (+ UTC)
   python -I inbox/wait_for_round.py tz      this computer's time zone
+  python -I inbox/wait_for_round.py chat    the line to paste into a Claude chat to make it the reviewer chat
 --owner defaults to PROFILE.md's "Name:", else the project folder name.
 
 owner.lock: one CC session per inbox. It records the owner name, the CC session id and PID, start time and the
@@ -29,8 +30,9 @@ import re
 import shutil
 import sys
 import time
+import zipfile
 
-VERSION = "1.2"
+VERSION = "1.3"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SETTLE_S = 3  # after spotting a new round, wait so the chat finishes writing the file
 LOCK_OFFSET = 1 << 30  # lock a byte far past the PID text so any tool can still read waiter.lock
@@ -42,7 +44,20 @@ def paths(inbox):
     return {k: os.path.join(inbox, f) for k, f in (
         ("to_cc", "to_cc.md"), ("report", "cc_report.md"), ("log", "waiter.log"),
         ("owner", "owner.lock"), ("wlock", "waiter.lock"), ("handoff", "HANDOFF.md"),
-        ("readme", "README.md"), ("profile", "PROFILE.md"), ("script", "wait_for_round.py"))}
+        ("readme", "README.md"), ("profile", "PROFILE.md"), ("script", "wait_for_round.py"),
+        ("reviewer", "REVIEWER.md"), ("zip", "cc-inbox-reviewer.zip"))}
+
+
+REVIEWER_SRC = "REVIEWER_SKILL.md"  # the chat-side skill, shipped next to this script in the skill folder
+REVIEWER_SKILL_NAME = "cc-inbox-reviewer"
+
+
+def chat_line(p):
+    """The one line the user pastes into a Claude chat so it acts as the reviewer chat for this inbox."""
+    inbox = os.path.dirname(p["to_cc"])
+    return ("Read the file %s and follow it: you are the reviewer chat for the CC inbox in %s. "
+            "Then read the inbox files and tell me where things stand."
+            % (p["reviewer"], os.path.dirname(inbox)))
 
 
 # ---------- PROFILE.md ----------
@@ -285,6 +300,8 @@ needs the user's direct OK, and report style. Both sides follow it.
 | `owner.lock` | CC | Which CC session owns this inbox (one per folder; a second CC refuses to run rounds). |
 | `HANDOFF.md` | CC | State for a fresh CC session: what's live, pending, last rounds, the start line. |
 | `queued-round-N.md`, `review_log.md` | the chat | Optional: rounds written ahead, and the chat's own log. CC never edits them. |
+| `REVIEWER.md` | setup | The reviewer chat's full instructions. A chat without the `cc-inbox-reviewer` skill reads this file and follows it. Refreshed on every setup; don't edit. |
+| `cc-inbox-reviewer.zip` | setup | The same instructions packaged as a Claude skill, ready to upload so every chat knows them. |
 
 Each file is replaced whole. Never edit a file you don't write. The waiter checks every 30 s, so CC starts a round
 within about half a minute. If nothing happens: read `waiter.log` (ignored round? lock refused?) and `owner.lock`.
@@ -339,13 +356,50 @@ def cmd_init(args):
             backup(p["script"], made)
             shutil.copyfile(src, p["script"])
             made.append("wait_for_round.py (%s)" % ("updated" if old is not None else "copied"))
+    reviewer_ok = install_reviewer(p, os.path.join(os.path.dirname(src), REVIEWER_SRC), made)
     if made:
         log(p, "init: created/updated %s" % ", ".join(made))
     has_profile = os.path.exists(p["profile"])
     print("Inbox ready: %s\n  created/updated: %s\n  to_cc.md Round %s, cc_report.md Round %s\n  PROFILE.md: %s"
           % (inbox, ", ".join(made) or "nothing (all present)", round_of(p["to_cc"]), round_of(p["report"]),
              "present" if has_profile else "MISSING -> write it from the standard settings; ask no questions"))
+    if reviewer_ok:
+        print("  Reviewer chat: paste this line into a Claude chat that can read and write this folder:\n"
+              "    %s\n  Optional skill upload (so every chat knows the rules): %s" % (chat_line(p), p["zip"]))
+    else:
+        print("  Reviewer chat: %s not found next to this script; REVIEWER.md and the zip were not made."
+              % REVIEWER_SRC)
     return 0
+
+
+def install_reviewer(p, src, made):
+    """Copy the chat-side skill to inbox/REVIEWER.md and pack it as an uploadable skill zip. False if src is missing."""
+    try:
+        with open(src, "rb") as f:
+            body = f.read()
+    except OSError:
+        return os.path.exists(p["reviewer"])
+    old = None
+    if os.path.exists(p["reviewer"]):
+        with open(p["reviewer"], "rb") as f:
+            old = f.read()
+    if old != body:
+        with open(p["reviewer"], "wb") as f:
+            f.write(body)
+        made.append("REVIEWER.md")
+    zipped = None
+    try:
+        with zipfile.ZipFile(p["zip"]) as z:
+            zipped = z.read("%s/SKILL.md" % REVIEWER_SKILL_NAME)
+    except (OSError, KeyError, zipfile.BadZipFile):
+        pass
+    if zipped != body:
+        tmp = p["zip"] + ".tmp"
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("%s/SKILL.md" % REVIEWER_SKILL_NAME, body)
+        os.replace(tmp, p["zip"])
+        made.append(os.path.basename(p["zip"]))
+    return True
 
 
 def claim(p, owner, force=False):
@@ -511,6 +565,7 @@ def main(argv=None):
     sub.add_parser("status")
     sub.add_parser("now")
     sub.add_parser("tz")
+    sub.add_parser("chat")
     args = ap.parse_args(argv)
     if args.cmd == "init":
         return cmd_init(args)
@@ -523,6 +578,13 @@ def main(argv=None):
     p = paths(HERE)
     if args.cmd == "now":
         print(stamp(profile_value(p, "Time zone")))
+        return 0
+    if args.cmd == "chat":
+        if not os.path.exists(p["reviewer"]):
+            print("No REVIEWER.md here. Run 'init' from the skill folder first.")
+            return 1
+        print(chat_line(p))
+        print("Optional skill upload: %s" % p["zip"])
         return 0
     if os.path.basename(HERE).lower() != "inbox" and not os.path.exists(p["to_cc"]):
         print("Run this as <project>/inbox/wait_for_round.py (run 'init' from the skill folder first).")

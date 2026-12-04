@@ -1,0 +1,12 @@
+{
+  "name": "cc-inbox",
+  "version": "1.3.0",
+  "description": "Let a Claude chat steer a Claude Code session through a file inbox: the chat writes rounds, Claude Code does them and reports back.",
+  "author": {
+    "name": "cc-inbox contributors"
+  },
+  "homepage": "https://github.com/linglingdoghead/ClaudeCode_inbox_skill",
+  "repository": "https://github.com/linglingdoghead/ClaudeCode_inbox_skill",
+  "license": "MIT",
+  "keywords": ["inbox", "reviewer", "workflow", "skills"]
+}

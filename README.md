@@ -16,32 +16,77 @@ CC            --writes-->  inbox/cc_report.md   Round: N, status, results, Decis
 reviewer chat reads it on its next check, then writes Round N+1
 ```
 
-There are two skills, one for each side:
+## Before you start
 
-| Folder | Runs in | What it does |
-|---|---|---|
-| `skills/cc-inbox/` | Claude Code | Sets up `inbox/`, locks the folder to one CC session, runs the background waiter, does rounds, writes reports |
-| `reviewer/cc-inbox-reviewer/` | the Claude chat | Writes rounds, checks reports on a schedule, answers CC's routine questions, brings you the real decisions |
+You need:
+- **Claude Code**, and **Python 3.9 or newer** on the same computer (standard library only; no network calls).
+- **A Claude chat that can read and write files in your project folder**, for example the Claude desktop app with
+  access to that folder. This is the one thing that has to be true for the chat side to work.
 
 ---
 
-## 1. Install
+## Quick start (3 steps)
 
-### Requirements
-- Claude Code, and a Claude chat that can read and write files in your project folder (for example the Claude
-  desktop app with access to that folder).
-- Python 3.9 or newer on the computer running Claude Code. Standard library only; the waiter makes no network calls.
-- Windows, macOS or Linux.
+**1. Install the plugin.** In any Claude Code session:
 
-### Claude Code skill
-Copy the `skills/cc-inbox/` folder to one of:
-- `~/.claude/skills/cc-inbox/` to use it in every project, or
-- `<your project>/.claude/skills/cc-inbox/` to use it in one project.
+```
+/plugin marketplace add linglingdoghead/ClaudeCode_inbox_skill
+/plugin install cc-inbox@cc-inbox
+```
+
+**2. Start the inbox.** Open Claude Code **in your project folder** and type:
+
+```
+/cc-inbox
+```
+
+If that name is taken by something else on your machine, use the full name `/cc-inbox:cc-inbox`. You can add a name
+for the project: `/cc-inbox my-project`.
+
+**3. Connect the chat.** CC prints a line like this:
+
+```
+Read the file /path/to/project/inbox/REVIEWER.md and follow it: you are the reviewer chat for the CC inbox in
+/path/to/project. Then read the inbox files and tell me where things stand.
+```
+
+Paste it into your Claude chat. That chat is now the reviewer chat. Tell it what you want built.
+
+That's it. Lost the line? Ask CC "show me the reviewer chat line".
+
+---
+
+## Optional: make every chat a reviewer (skill upload)
+
+With the paste line, each new chat needs the line once. To skip that, upload the chat side as a Claude skill. CC
+already built the file for you: `inbox/cc-inbox-reviewer.zip` in your project.
+
+1. Turn on code execution: **Settings > Capabilities > Code execution and file creation** (called "Create and edit
+   files" in newer versions). On Team and Enterprise plans an owner may need to allow skills.
+2. Go to **Customize > Skills**, click **+**, then **Create skill > Upload a skill**, and choose
+   `inbox/cc-inbox-reviewer.zip`.
+
+Now any chat with access to your project folder knows the protocol. You can just say "use the CC inbox in
+`<project folder>`".
+
+---
+
+## Other ways to install the Claude Code side
+
+**From the terminal** instead of inside a session:
+
+```bash
+claude plugin marketplace add linglingdoghead/ClaudeCode_inbox_skill
+claude plugin install cc-inbox@cc-inbox
+```
+
+**Manual copy** (no plugin system). Copy the skill folder into your personal skills; then the command is
+`/cc-inbox`.
 
 ```bash
 git clone https://github.com/linglingdoghead/ClaudeCode_inbox_skill.git
 mkdir -p ~/.claude/skills
-cp -r ClaudeCode_inbox_skill/skills/cc-inbox ~/.claude/skills/
+cp -r ClaudeCode_inbox_skill/plugins/cc-inbox/skills/cc-inbox ~/.claude/skills/
 ```
 
 On Windows (PowerShell):
@@ -49,73 +94,45 @@ On Windows (PowerShell):
 ```powershell
 git clone https://github.com/linglingdoghead/ClaudeCode_inbox_skill.git
 New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
-Copy-Item -Recurse ClaudeCode_inbox_skill\skills\cc-inbox "$HOME\.claude\skills\"
+Copy-Item -Recurse ClaudeCode_inbox_skill\plugins\cc-inbox\skills\cc-inbox "$HOME\.claude\skills\"
 ```
 
-### Chat skill
-Zip the `reviewer/cc-inbox-reviewer/` folder (the zip should contain the `cc-inbox-reviewer` folder with its
-`SKILL.md`), then upload it in Claude under **Settings > Capabilities > Skills**. If your chat app doesn't support
-skills, paste the contents of `reviewer/cc-inbox-reviewer/SKILL.md` into the chat or the project instructions instead.
+**Updating:** `/plugin marketplace update cc-inbox` (plugin install), or `git pull` and copy again (manual). The
+next `/cc-inbox` in a project refreshes that project's waiter, `REVIEWER.md` and zip.
 
 ---
 
-## 2. Use it
+## Day-to-day use
 
-### Step 1: start Claude Code in your project
-Open a Claude Code session **in the project folder** and type:
-
-```
-/cc-inbox
-```
-
-or give it a name: `/cc-inbox my-project` (the name defaults to the folder name).
-
-CC will:
-1. create `inbox/` with its files,
-2. take the lock so no second CC session can run rounds in this folder,
-3. write `inbox/PROFILE.md` with the default settings (it asks you nothing),
-4. start the background waiter,
-5. tell you the next Round number the chat must use (normally `1`).
-
-Leave this session open. CC sits idle until a round arrives.
-
-### Step 2: point the chat at the inbox
-In a Claude chat with the `cc-inbox-reviewer` skill and access to your project folder, say something like:
-
-> Use the CC inbox in `<path to your project>`. I want to add a dark mode toggle to the settings page.
-
-The chat reads `PROFILE.md` and `cc_report.md`, then writes the first round to `inbox/to_cc.md`.
-
-### Step 3: let them work
-- Within about 30 seconds the waiter wakes CC, which does the round and writes `inbox/cc_report.md`.
+### Let them work
+- Within about 30 seconds of the chat writing a round, the waiter wakes CC. CC does it and writes `inbox/cc_report.md`.
 - The chat checks the report at the time it estimated the round would take, reads it, and writes the next round.
 - Long jobs: CC reports `Status: running` with an expected finish time, and the chat checks back then.
-- If your chat can't schedule its own checks, just tell it "check the report" when you come back.
+- If your chat can't schedule its own checks, tell it "check the report" when you come back.
 
-You only need to step in when the chat brings you a decision, or when something needs your approval (next section).
+Leave the CC session open. It sits idle until a round arrives.
 
-### Step 4: approve risky actions in CC itself
+### Approve risky actions in CC itself
 Anything in `PROFILE.md` item 4 (deploys, deleting things, sending messages, server changes, spending money,
 secrets) is **never** done on a round's say-so. CC prepares it, lists it under `## Decisions` in its report with the
 exact line to type, and waits. Approve by typing that line **in the Claude Code session**. The chat cannot approve on
 your behalf.
 
-### Step 5: talking to CC directly
+### Talk to CC directly
 You can still type to CC as normal. CC answers you and also records it in `cc_report.md`, so the chat sees what
-happened. The waiter keeps running.
+happened.
 
-### Step 6: ending or restarting
+### End or restart
 Before you close the CC session, tell it:
 
 > Write the handoff and release the inbox.
 
-CC writes `inbox/HANDOFF.md` (what's running, what's pending, the last rounds) and releases the lock. To pick up
-later, start a new CC session in the same folder and type `/cc-inbox` (or the start line in `HANDOFF.md`). It reads
-the handoff and carries on.
+CC writes `inbox/HANDOFF.md` (what's running, what's pending, the last rounds) and releases the lock. Later, start a
+new CC session in the same folder and type `/cc-inbox` again. It reads the handoff and carries on.
 
 ---
 
-## 3. Example round and report
+## Example round and report
 
 **`inbox/to_cc.md`** (written by the chat):
 
@@ -156,7 +173,7 @@ The next round must be numbered **higher** than the Round in `cc_report.md` (her
 
 ---
 
-## 4. Settings (`inbox/PROFILE.md`)
+## Settings (`inbox/PROFILE.md`)
 
 Written on first run with no questions. To change something, tell CC (for example "set the time zone to
 Europe/Berlin") or have the chat send a round that says "update PROFILE.md". CC only *widens* what it may do alone,
@@ -173,7 +190,7 @@ or shrinks the approval list, when you say so directly in the CC session.
 
 ---
 
-## 5. The inbox files
+## The inbox files
 
 | File | Written by | What it holds |
 |---|---|---|
@@ -183,6 +200,8 @@ or shrinks the approval list, when you say so directly in the CC session.
 | `waiter.log` | the waiter | One line per wake-up, warning and lock event |
 | `owner.lock` | CC | Which session owns this folder |
 | `HANDOFF.md` | CC | State for a fresh session to pick up from |
+| `REVIEWER.md` | setup | The reviewer chat's instructions (what the paste line points to) |
+| `cc-inbox-reviewer.zip` | setup | The same instructions as an uploadable Claude skill |
 | `queued-round-N.md`, `review_log.md` | the chat | Rounds written ahead, and the chat's own log |
 | `README.md`, `wait_for_round.py` | setup | The protocol for the chat, and the project's copy of the waiter |
 
@@ -191,12 +210,13 @@ and reports in your git history.
 
 ---
 
-## 6. Commands
+## Commands
 
 Run from the project folder. CC runs these itself; you rarely need them.
 
 | Command | What it does |
 |---|---|
+| `python -I inbox/wait_for_round.py chat` | Prints the line to paste into a chat, and the zip's path |
 | `python -I inbox/wait_for_round.py status` | Shows the lock, the rounds and PROFILE.md |
 | `python -I inbox/wait_for_round.py now` | Prints the current time in PROFILE.md's time zone |
 | `python -I inbox/wait_for_round.py tz` | Prints this computer's time zone |
@@ -209,25 +229,40 @@ Waiter exit codes: `0` new round | `2` a waiter is already running | `3` another
 
 ---
 
-## 7. Troubleshooting
+## Troubleshooting
 
 | Problem | Check |
 |---|---|
+| `/cc-inbox` isn't recognized | Use `/cc-inbox:cc-inbox`. Run `/plugin` to check the plugin is installed and enabled. |
+| The chat says it can't open the file | The chat has no access to your project folder. Give it access (for example in the Claude desktop app), then paste the line again. |
 | The chat wrote a round but CC didn't start | `inbox/waiter.log`: a `WARNING ignored Round N` line means the Round wasn't higher than the report's. No new lines at all means the waiter isn't running: tell CC "start the waiter". |
 | CC says `REFUSED` | Another CC session owns the folder. Close it, or tell this one "take over". |
 | The report's Owner line is unexpected | Two CC sessions may be open in this folder. Close the extra one. |
+| The skill upload fails | Check code execution is on, and upload `inbox/cc-inbox-reviewer.zip` as is (don't unzip and re-zip it). |
 | Times show as "unavailable" | Python has no time-zone data on this computer. Set the time zone back to `local`. |
-| You asked CC something directly and the chat doesn't know | It's in `cc_report.md` under "Direct request from the user"; ask the chat to reread the report. |
 
 ---
 
-## 8. Safety
+## Safety
 
 - Approvals for risky actions come only from you, in the CC session. A round can't approve them.
 - Your project's own `CLAUDE.md` and `PROFILE.md` always win over a round's text.
 - Only one CC session can own an inbox at a time.
 - Anything that can write to `inbox/to_cc.md` can give CC instructions within the limits above. Keep the inbox on
   your own machine, and don't sync it to shared folders other people can write to.
+
+---
+
+## What's in this repo
+
+```
+.claude-plugin/marketplace.json          the plugin marketplace (one plugin: cc-inbox)
+plugins/cc-inbox/.claude-plugin/plugin.json
+plugins/cc-inbox/skills/cc-inbox/
+    SKILL.md                             the Claude Code skill
+    inbox_waiter.py                      setup + the background waiter
+    REVIEWER_SKILL.md                    the chat side; copied into each project as REVIEWER.md and the zip
+```
 
 ## License
 

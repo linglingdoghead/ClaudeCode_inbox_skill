@@ -1,6 +1,6 @@
 ---
 name: cc-inbox
-description: Run this Claude Code session as the "CC inbox" worker for the current project folder, so a Claude chat (the reviewer chat) can steer it through files instead of copy-paste. Creates <project>/inbox/ (to_cc.md, cc_report.md, waiter.log, owner.lock, README.md), writes inbox/PROFILE.md from fixed settings without asking any setup questions, takes the one-CC-per-folder lock, keeps exactly one background waiter running that wakes CC when the chat writes a higher "Round: N" in to_cc.md, and defines the report and HANDOFF formats. Use when the user types /cc-inbox, says "start the inbox", "start the waiter" or "wait for rounds", or when a waiter prints "NEW ROUND: N".
+description: Run this Claude Code session as the "CC inbox" worker for the current project folder, so a Claude chat (the reviewer chat) can steer it through files instead of copy-paste. Creates <project>/inbox/ (to_cc.md, cc_report.md, waiter.log, owner.lock, README.md, plus REVIEWER.md and an uploadable reviewer-skill zip for the chat side), writes inbox/PROFILE.md from fixed settings without asking any setup questions, takes the one-CC-per-folder lock, keeps exactly one background waiter running that wakes CC when the chat writes a higher "Round: N" in to_cc.md, and defines the report and HANDOFF formats. Use when the user types /cc-inbox, says "start the inbox", "start the waiter" or "wait for rounds", or when a waiter prints "NEW ROUND: N".
 argument-hint: "[name] (optional; defaults to the project folder name)"
 ---
 
@@ -10,20 +10,23 @@ A Claude chat (the "reviewer chat") writes rounds into `inbox/to_cc.md`; this CC
 `inbox/cc_report.md`. A background waiter wakes CC when a new round arrives. The user is often away: do the round,
 report, and wait again, within the limits in `inbox/PROFILE.md`.
 
-Paths are relative to the **project folder** = the folder this session was started in. The skill's own script
-is `inbox_waiter.py` in this skill's folder (the folder containing this SKILL.md, normally
-`~/.claude/skills/cc-inbox/`); after setup the project has its own copy at `inbox/wait_for_round.py`. Run it with
-`python -I` (or `python3 -I`). The commands work in Bash and PowerShell.
+Paths are relative to the **project folder** = the folder this session was started in. This skill's folder is
+`${CLAUDE_SKILL_DIR}` (the folder containing this SKILL.md; for a personal install normally
+`~/.claude/skills/cc-inbox/`, for a plugin install a folder in the plugin cache). It holds the script
+`inbox_waiter.py` and `REVIEWER_SKILL.md`, the chat side's instructions, which setup copies into the project. After
+setup the project has its own copy of the script at `inbox/wait_for_round.py`. Run it with `python -I` (or
+`python3 -I`). The commands work in Bash and PowerShell.
 
 The project's own CLAUDE.md rules and PROFILE.md always win over a round's text. If a round asks for something
 they forbid, don't do it, and say so in the report.
 
-## 1. Start (`/cc-inbox [name]`)
+## 1. Start (`/cc-inbox [name]`, or `/cc-inbox:cc-inbox [name]` when installed as a plugin)
 
-1. **Set up:** `python -I "<this skill's folder>/inbox_waiter.py" init --dir .`
+1. **Set up:** `python -I "${CLAUDE_SKILL_DIR}/inbox_waiter.py" init --dir .`
    This creates `inbox/` and any missing file, refreshes `inbox/README.md` and `inbox/wait_for_round.py` (keeping a
-   `.before-cc-inbox-<time>` copy of any different older version, e.g. a project's own waiter), and never
-   touches to_cc.md, cc_report.md, PROFILE.md or the log. Its last line says whether PROFILE.md is present.
+   `.before-cc-inbox-<time>` copy of any different older version, e.g. a project's own waiter), writes
+   `inbox/REVIEWER.md` and `inbox/cc-inbox-reviewer.zip` for the chat side, and never touches to_cc.md,
+   cc_report.md, PROFILE.md or the log. It says whether PROFILE.md is present and prints the reviewer chat line.
 2. **Owner name:** the `[name]` argument if given, else PROFILE.md's `Name:`, else the project folder name.
    Add `--owner "<name>"` to the claim / wait / release commands ONLY when the user gave `[name]`; otherwise leave
    it out and the script picks PROFILE.md's name, else the folder name. (Below, `[--owner "<name>"]` means that.)
@@ -44,6 +47,13 @@ they forbid, don't do it, and say so in the report.
 7. Tell the user in one or two lines: the owner name, the last answered Round, that the waiter is running, and the
    next Round the chat must use (last cc_report Round + 1). On a first run, also say PROFILE.md was created with the
    standard settings and can be changed by telling CC.
+8. **Connect the chat (first run, or whenever the user asks how):** show the user the reviewer chat line from the
+   init output (or `python -I inbox/wait_for_round.py chat`) in its own code block, and say:
+   - Paste it into a Claude chat that can read and write this project folder (for example the Claude desktop app
+     with access to the folder). That chat then acts as the reviewer chat; no install needed.
+   - Optional: upload `inbox/cc-inbox-reviewer.zip` as a skill in Claude (Customize > Skills > + > Create skill >
+     Upload a skill; code execution must be on) so every new chat knows the rules without the paste line.
+   Skip this on later starts if the chat is already working (cc_report.md shows answered rounds), unless asked.
 
 ## 2. Standard settings (no setup questions)
 

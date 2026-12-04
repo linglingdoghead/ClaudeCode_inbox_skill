@@ -1,0 +1,18 @@
+{
+  "name": "cc-inbox",
+  "owner": {
+    "name": "cc-inbox contributors"
+  },
+  "metadata": {
+    "description": "cc-inbox: a file inbox between a Claude chat and Claude Code."
+  },
+  "plugins": [
+    {
+      "name": "cc-inbox",
+      "source": "./plugins/cc-inbox",
+      "description": "Let a Claude chat steer a Claude Code session through a file inbox: the chat writes rounds, Claude Code does them and reports back.",
+      "version": "1.3.0",
+      "license": "MIT"
+    }
+  ]
+}
